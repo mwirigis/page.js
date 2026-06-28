@@ -1,0 +1,130 @@
+/* ============================================================================
+   page.js v2.0.0 — QUICK REFERENCE
+   ============================================================================
+
+   SIGNALS & REACTIVITY
+   ─────────────────────
+   const count = page.signal(0)                         // reactive value
+   const double = page.computed(() => count.value * 2)  // derived (memoised)
+   page.effect(() => console.log(count.value))          // side effect
+   page.batch(() => { a.value = 1; b.value = 2 })       // batch updates
+   count.undo()                                         // time travel (per-signal)
+
+   DIRECTIVES (HTML attributes) – all page-* are processed reactively
+   ─────────────────────────────
+   page-scope="myCtx"                     // reactive scope (connects to window.myCtx)
+   page-bind="sigName"                    // one-way signal → element, element → signal on input
+   page-model="sigName"                   // smart two‑way binding (handles checkbox, select, etc.)
+   page-text="expr"                       // set text content
+   page-html="expr"                       // set inner HTML (morphed, not replaced)
+   page-show="expr"                       // show/hide (display: none)
+   page-if="expr"                         // conditional mount/unmount (with cleanup)
+   page-for="item in items"               // list rendering (keyed if page-key is used)
+   page-key="expr"                        // unique key for list items (used by page-for)
+   page-on="click:handler()"              // event listener (.prevent .stop .once modifiers)
+   page-class="{ active: isActive }"      // dynamic classes (object)
+   page-style="{ color: myColor.value }"  // dynamic styles (object)
+   page-animate="enter:slideUp exit:fadeOut duration:300"  // declarative animations
+   page-ref="myRef"                       // store element reference in context
+   page-portal="#target"                  // teleport element to another DOM node
+   page-click-outside="close()"           // detect clicks outside the element
+   page-intersect="onVisible()"           // fires when element enters viewport
+   page-gesture="swipe-left:prev() swipe-right:next() longpress:menu() tap:select()"
+   page-validate='{"email":{"required":true,"email":true}}'  // form validation
+   page-live="ws://host/channel"          // WebSocket sync (auto‑reconnect with backoff)
+   page-island="my-widget"                // lazy component (can load dynamically)
+   page-hydrate="idle|visible|interaction"  // hydration trigger for islands
+   page-cloak                             // element hidden until ready
+   page-init="setup()"                    // run code when element is attached
+   page-outlet                            // router outlet for SPA content
+
+   ROUTER
+   ───────
+   page.route("/", handler, { title: "Home", guard: () => true, prefetch: () => import("./home.js") })
+   page.route("/user/:id", ({ params }) => `<h1>${params.id}</h1>`)
+   page.go("/path")                       // navigate (pushState)
+   page.router.current                    // signal containing { path, params, query }
+
+   HTTP CLIENT (fluent, with interceptors)
+   ────────────
+   page.get("/api/users").query({ page: 1 }).send()
+   page.post("/api").body({ name: "Kesh" }).token(myToken).send()
+   page.put("/api/1").loading(loadingSig).retry(3).timeout(5000).send()
+   page.delete("/api/1").target("#result").swap("append").send()
+   page.http.use("request", (opts) => opts)   // request/response/error interceptors
+   page.http.setBase("https://api.example.com")
+   page.http.setHeaders({ "X-Custom": "value" })
+
+   STORE (global state with undo/redo)
+   ───────────────────────
+   const store = page.store({ count: 0, name: "Kesh" }, { persist: ["name"] })
+   store.set("count", 5)
+   store.patch({ count: 5, name: "Kesh" })
+   store.undo()                          // time travel
+   store.redo()
+   store.canUndo.value                   // computed signal
+   store.canRedo.value
+   store.snapshot()                      // get plain object
+   store.subscribe(state => console.log(state))
+
+   ISLANDS (lazy components with dynamic import)
+   ──────────────────────────
+   // Synchronous definition
+   page.island("my-chart", {
+     setup(props, el) { return { data: page.signal([]) } },
+     template: "<canvas page-ref='canvas'></canvas>",
+     mounted(el, ctx) { renderChart(ctx.canvas.value, ctx.data.value) }
+   })
+   // Lazy loading (dynamic import)
+   page.island("heavy-widget", () => import("./widget.js").then(m => m.default))
+
+   WEB COMPONENTS (custom elements with shadow DOM)
+   ───────────────
+   page.component("my-button", {
+     props: ["label", "variant"],
+     shadow: true,
+     setup(props) { return { clicked: page.signal(0) } },
+     template: "<button class='p-btn p-btn-{{props.variant}}'>{{props.label}} ({{clicked.value}})</button>",
+     style: "button { padding: 0.5rem 1rem; }",
+     connected(el, ctx) { el.addEventListener("click", () => ctx.clicked.value++) },
+     disconnected(el, ctx) { /* cleanup */ }
+   })
+
+   GESTURES (declarative touch gestures)
+   ─────────
+   page-gesture="swipe-left:prevSlide() swipe-right:nextSlide() longpress:openMenu() tap:select() pinch:zoom($event)"
+
+   TOAST NOTIFICATIONS
+   ────────────────────
+   page.toast.success("Saved!")
+   page.toast.error("Something went wrong", { duration: 0, dismissible: true })
+   page.toast.info("Hello", { action: { label: "Undo", fn: () => store.undo() } })
+   page.toast.dismiss(toastElement)
+
+   ANIMATIONS (built‑in and custom)
+   ───────────
+   // Built‑in: fadeIn, fadeOut, slideUp, slideDown, slideLeft, slideRight,
+   //           zoomIn, zoomOut, pop, shake, pulse, flip, bounce
+   page.animate("myAnim", [{ opacity: 0 }, { opacity: 1 }])
+   // Apply via page-animate directive
+
+   MORPHING (low‑level DOM patching)
+   ─────────
+   page.morph.patch(liveNode, templateNode)   // surgical in‑place update
+   page.morph.fromHTML("<div>...</div>")      // create a document fragment from HTML
+
+   UTILITIES
+   ──────────
+   page.evaluate(expr, ctx)               // safely evaluate expression in context
+   page.interpolate(str, ctx)             // replace {{ }} placeholders
+   page.$(selector)                       // document.querySelector
+   page.$$(selector)                      // document.querySelectorAll (array)
+   page.on(el, event, handler)            // add event listener (returns cleanup)
+   page.emit(el, "event", detail)         // dispatch custom event
+   page.ready(fn)                         // run when DOM is ready
+
+   VERSION
+   ────────
+   page.version                           // "2.0.0"
+
+   ============================================================================ */
